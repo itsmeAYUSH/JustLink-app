@@ -35,7 +35,9 @@ export default async function SharedCollectionPage({ params }: PageProps<"/s/[sh
         <h1 className="text-3xl font-semibold tracking-tight">
           {shared.icon} {shared.name}
         </h1>
-        <p className="mt-1 text-sm text-muted">{shared.links.length} links</p>
+        <p className="mt-1 text-sm text-muted">
+          {shared.links.length === 1 ? "1 link" : `${shared.links.length} links`}
+        </p>
       </header>
 
       {shared.links.length === 0 ? (

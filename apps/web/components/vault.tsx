@@ -20,8 +20,8 @@ import {
   signInToRemovePin,
   unlockWithPin,
 } from "@/app/vault-actions";
-import type { VaultResult, VaultStatus } from "@/lib/vault";
-import { AlertIcon, LockIcon, SpinnerIcon, UnlockIcon, XIcon } from "./icons";
+import { EYES_ONLY_ID, type VaultResult, type VaultStatus } from "@/lib/vault";
+import { AlertIcon, EyeIcon, EyeOffIcon, LockIcon, SpinnerIcon, UnlockIcon, XIcon } from "./icons";
 import { useToast } from "./toast";
 
 /**
@@ -126,7 +126,7 @@ const VaultContext = createContext<Vault | null>(null);
 
 /** Without a provider (pages that don't use locked folders), just try: the server still checks. */
 const noVault: Vault = {
-  status: { hasPin: false, blockedUntil: null, openFolders: [], pinChecked: false },
+  status: { hasPin: false, blockedUntil: null, openFolders: [], eyesOnlyOpen: false, pinChecked: false, lockedFolders: 0 },
   isOpen: () => false,
   ensureUnlocked: async () => true,
 };
@@ -143,11 +143,12 @@ export function VaultProvider({ status, children }: { status: VaultStatus; child
   const [mode, setMode] = useState<Mode>("unlock");
   /** The folder the open dialog will open, or null to only check the PIN. */
   const [askFor, setAskFor] = useState<string | null>(null);
-  const isOpen = (folderId: string) => status.openFolders.includes(folderId);
+  const isOpen = (folderId: string) =>
+    folderId === EYES_ONLY_ID ? status.eyesOnlyOpen : status.openFolders.includes(folderId);
 
-  // Open folders stay open while the person is away (the server locks them after about 15 idle
-  // minutes), and lock when the browser tab is closed, so reopening the site asks for the PIN.
-  const openKey = status.openFolders.join(",");
+  // Open folders (and My eyes only) stay open while the person is away (the server locks them after
+  // about 15 idle minutes), and lock when the browser tab is closed, so reopening the site asks for the PIN.
+  const openKey = [...status.openFolders, ...(status.eyesOnlyOpen ? [EYES_ONLY_ID] : [])].join(",");
   useEffect(() => {
     if (!openKey) return;
     const ids = openKey.split(",");
@@ -220,7 +221,13 @@ export function VaultProvider({ status, children }: { status: VaultStatus; child
           {mode === "needs-pin" ? (
             <NeedsPin />
           ) : (
-            <UnlockPin key={askFor ?? "pin"} folderId={askFor} blockedUntil={status.blockedUntil} onDone={() => finish(true)} />
+            <UnlockPin
+              key={askFor ?? "pin"}
+              folderId={askFor}
+              title={askFor === EYES_ONLY_ID ? "Open My eyes only" : undefined}
+              blockedUntil={status.blockedUntil}
+              onDone={() => finish(true)}
+            />
           )}
         </div>
       </dialog>
@@ -228,11 +235,17 @@ export function VaultProvider({ status, children }: { status: VaultStatus; child
   );
 }
 
-function LockBadge({ open = false }: { open?: boolean }) {
+function LockBadge({ open = false, eyesOnly = false }: { open?: boolean; eyesOnly?: boolean }) {
   return (
     <div className="relative mx-auto w-fit">
       <span className="relative grid size-12 place-items-center rounded-lg bg-brand-soft text-brand">
-        {open ? <UnlockIcon className="size-6" /> : <LockIcon className="size-6" />}
+        {eyesOnly ? (
+          <EyeOffIcon className="size-6" />
+        ) : open ? (
+          <UnlockIcon className="size-6" />
+        ) : (
+          <LockIcon className="size-6" />
+        )}
       </span>
     </div>
   );
@@ -388,13 +401,17 @@ export function UnlockPin({
 
   return (
     <div className="space-y-5 text-center" aria-labelledby={titleId}>
-      <LockBadge />
+      <LockBadge eyesOnly={folderId === EYES_ONLY_ID} />
       <div>
         <h2 id={titleId} className="text-xl font-semibold tracking-tight">
           {title}
         </h2>
         <p className="mt-1.5 text-sm text-muted">
-          {folderId ? "It locks again when you close the tab." : "Your PIN keeps locked folders private."}
+          {folderId === EYES_ONLY_ID
+            ? "Your hidden folders show until you lock them or close the tab."
+            : folderId
+              ? "It locks again when you close the tab."
+              : "Your PIN keeps locked folders private."}
         </p>
       </div>
       <PinInput key={attempt} label="PIN" onComplete={submit} disabled={pending} invalid={Boolean(result)} />
@@ -420,17 +437,18 @@ export function UnlockPin({
 
 /**
  * Shown instead of a locked folder's links until its PIN is entered, on every visit.
- * The page centres it in the space beside the sidebar.
+ * Without `folder`, the folder is in My eyes only, which is closed: its name stays hidden, and
+ * the PIN opens My eyes only. The page centres it in the space beside the sidebar.
  */
-export function LockedFolderScreen({ folderId, name, icon }: { folderId: string; name: string; icon?: string }) {
+export function LockedFolderScreen({ folder }: { folder: { id: string; name: string; icon: string } | null }) {
   const router = useRouter();
   const { status } = useVault();
   return (
     <div className="w-full max-w-sm motion-safe:animate-fade-up">
       <section className="rounded-xl border border-line bg-surface p-8 shadow-xl shadow-black/5">
         <UnlockPin
-          title={`${icon ? `${icon} ` : ""}“${name}” is locked`}
-          folderId={folderId}
+          title={folder ? `${folder.icon} “${folder.name}” is locked` : "This folder is in My eyes only"}
+          folderId={folder?.id ?? EYES_ONLY_ID}
           blockedUntil={status.blockedUntil}
           onDone={() => router.refresh()}
         />
@@ -446,22 +464,25 @@ export function LockedFolderScreen({ folderId, name, icon }: { folderId: string;
 
 /**
  * The bar inside an open locked folder. It stays open while you move around or switch tabs, and
- * locks after a quiet spell, when you press Lock, or when the browser tab is closed.
+ * locks after a quiet spell, when you press Lock, or when the browser tab is closed. Lock closes
+ * My eyes only as a whole, so every hidden folder's name is hidden again.
  */
-export function FolderSession({ folderId }: { folderId: string }) {
+export function FolderSession() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-muted">
       <UnlockIcon className="size-4 shrink-0 text-brand" />
-      <span className="min-w-0 flex-1">Unlocked. It locks again when you close the tab or press Lock.</span>
+      <span className="min-w-0 flex-1">
+        In My eyes only. It locks again when you close the tab or press Lock.
+      </span>
       <button
         type="button"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            await lockNow(folderId);
+            await lockNow();
             router.refresh();
           })
         }
@@ -471,6 +492,55 @@ export function FolderSession({ folderId }: { folderId: string }) {
         Lock
       </button>
     </div>
+  );
+}
+
+/**
+ * The My eyes only row in the sidebar. Closed, it asks for the PIN and then lists the hidden
+ * folders under it; open, pressing it locks them all again, which hides their names too.
+ */
+export function EyesOnlyButton({ open }: { open: boolean }) {
+  const router = useRouter();
+  const vault = useVault();
+  const [pending, startTransition] = useTransition();
+
+  function toggle() {
+    if (!open) {
+      void vault.ensureUnlocked(EYES_ONLY_ID); // refreshes the page once the PIN is right
+      return;
+    }
+    startTransition(async () => {
+      await lockNow();
+      router.refresh();
+    });
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={pending}
+      aria-expanded={open}
+      title={open ? "Lock and hide these folders" : "Show hidden folders"}
+      className={`group flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-2.5 text-left text-sm transition-colors disabled:opacity-60 ${
+        open ? "font-medium text-ink hover:bg-subtle" : "text-ink/85 hover:bg-subtle hover:text-ink"
+      }`}
+    >
+      <span className={`grid size-5 shrink-0 place-items-center ${open ? "text-brand" : "text-muted group-hover:text-ink"}`}>
+        {open ? <EyeIcon className="size-4" /> : <EyeOffIcon className="size-4" />}
+      </span>
+      <span className="min-w-0 flex-1 truncate">My eyes only</span>
+      {pending ? (
+        <SpinnerIcon className="size-3.5 text-muted" />
+      ) : open ? (
+        <span className="flex items-center gap-1 text-xs font-normal text-muted group-hover:text-ink">
+          <LockIcon className="size-3.5" />
+          Lock
+        </span>
+      ) : (
+        <LockIcon className="size-3.5 text-muted" aria-label="Locked" />
+      )}
+    </button>
   );
 }
 

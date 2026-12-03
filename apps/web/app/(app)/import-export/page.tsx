@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { AppFrame } from "@/components/app-frame";
+import { AppHeader } from "@/components/app-shell";
 import { APP_NAME } from "@/lib/brand";
 import { siteUrl } from "@/lib/site-url";
 import { ImportForm } from "./import-form";
@@ -31,9 +31,10 @@ export default async function ImportExportPage() {
   const escaped = bookmarklet.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
   return (
-    <AppFrame
-      header={<h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">Import &amp; export</h1>}
-    >
+    <>
+      <AppHeader>
+        <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">Import &amp; export</h1>
+      </AppHeader>
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 pt-4 pb-8 sm:pt-5">
 
         <Card
@@ -89,6 +90,6 @@ export default async function ImportExportPage() {
           />
         </Card>
       </main>
-    </AppFrame>
+    </>
   );
 }

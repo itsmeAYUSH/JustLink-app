@@ -576,3 +576,79 @@ describe("saved searches", () => {
     });
   });
 });
+
+describe("My eyes only", () => {
+  const D = "00000000-0000-0000-0000-00000000000d";
+  /** My eyes only's id in vault_unlocks; no real folder has it. */
+  const EYES_ONLY = "00000000-0000-0000-0000-000000000001";
+  const HERE = "77777777-7777-4777-8777-777777777777";
+  const ELSEWHERE = "88888888-8888-4888-8888-888888888888";
+  const call = async <T = any>(sql: string, params: unknown[] = []) => (await rows<{ r: T }>(sql, params))[0]!.r;
+  const names = async () => (await rows<{ name: string }>(`select name from public.collections order by name`)).map((row) => row.name);
+  const titlesIn = (folder: string) => rows<{ title: string }>(`select title from public.links where collection_id = $1`, [folder]);
+  let hidden: string;
+
+  it("hides a locked folder's name too, until My eyes only is opened with the PIN", async () => {
+    await db.exec(`insert into auth.users values ('${D}')`);
+    hidden = await as(
+      D,
+      async () => {
+        await call(`select public.set_vault_pin('1357') as r`);
+        await rows(`insert into public.collections (name) values ('Everyday')`);
+        const [made] = await rows<{ id: string }>(`insert into public.collections (name) values ('Diary') returning id`);
+        await db.query(
+          `insert into public.links (url, url_normalized, title, collection_id) values ('https://diary.example/', 'diary.example', 'Dear diary', $1)`,
+          [made!.id],
+        );
+        await db.query(`select public.set_folder_locked($1, true)`, [made!.id]);
+        return made!.id;
+      },
+      { session: HERE },
+    );
+
+    await as(
+      D,
+      async () => {
+        expect(await names()).toEqual(["Everyday"]);
+        // Without its name, the app can still tell a link to it is a hidden folder, and count them.
+        expect(await call(`select public.is_locked_folder($1) as r`, [hidden])).toBe(true);
+        expect((await call(`select public.vault_status() as r`)).lockedFolders).toBe(1);
+        // It can't be renamed, and its name stays taken (the app reports "already have a folder").
+        expect(await rows(`update public.collections set name = 'Renamed' where id = $1 returning id`, [hidden])).toEqual([]);
+        expect(
+          await rows(
+            `insert into public.collections (user_id, name) values ($1, 'Diary') on conflict (user_id, name) do nothing returning id`,
+            [D],
+          ),
+        ).toEqual([]);
+
+        expect(await call(`select public.unlock_vault('0000', $1) as r`, [EYES_ONLY])).toMatchObject({ ok: false });
+        expect(await names()).toEqual(["Everyday"]);
+
+        expect(await call(`select public.unlock_vault('1357', $1) as r`, [EYES_ONLY])).toMatchObject({ ok: true });
+        expect(await names()).toEqual(["Diary", "Everyday"]);
+        expect((await call(`select public.vault_status() as r`)).openFolders).toEqual([EYES_ONLY]);
+        expect(await call(`select public.keep_folder_open($1) as r`, [EYES_ONLY])).toBe(true);
+        // Its links still need the folder itself opened, which the app does with the same PIN.
+        expect(await titlesIn(hidden)).toEqual([]);
+        await db.query(`select public.unlock_vault('1357', $1)`, [hidden]);
+        expect(await titlesIn(hidden)).toEqual([{ title: "Dear diary" }]);
+
+        await db.query(`select public.lock_vault()`);
+        expect(await names()).toEqual(["Everyday"]);
+        expect(await titlesIn(hidden)).toEqual([]);
+      },
+      { session: ELSEWHERE },
+    );
+    // Opening it in one browser opens nothing in another.
+    await as(D, async () => expect(await names()).toEqual(["Everyday"]), { session: HERE });
+  });
+
+  it("tells another account nothing about it", async () => {
+    await as(B, async () => {
+      expect(await call(`select public.is_locked_folder($1) as r`, [hidden])).toBe(false);
+      expect((await call(`select public.vault_status() as r`)).lockedFolders).toBe(0);
+      expect(await rows(`select id from public.collections where id = $1`, [hidden])).toEqual([]);
+    });
+  });
+});

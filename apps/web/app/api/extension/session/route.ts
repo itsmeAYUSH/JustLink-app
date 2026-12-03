@@ -1,10 +1,11 @@
 import { fromExtension, json } from "@/lib/extension-api";
 import { createClient } from "@/lib/supabase/server";
-import { readVaultStatus } from "@/lib/vault";
+import { readVaultStatus, visibleFolders } from "@/lib/vault";
 
 /**
  * Whether the browser is signed in to JustLink, and the user's folders for the save card.
- * Locked folders come marked, and `open` while one is open in JustLink right now.
+ * Locked folders come only while My eyes only is open in JustLink, marked, and `open` while
+ * one is open right now.
  */
 export async function GET(request: Request) {
   if (!fromExtension(request)) return json({ error: "Not allowed." }, 403);
@@ -19,11 +20,13 @@ export async function GET(request: Request) {
     supabase.from("collections").select("id, name, icon, is_locked").order("name"),
     supabase.rpc("vault_status"),
   ]);
-  const { openFolders } = readVaultStatus(vault);
+  const status = readVaultStatus(vault);
+  const { openFolders } = status;
   return json({
     signedIn: true,
     email: user.email ?? null,
-    folders: (folders ?? []).map(({ id, name, icon, is_locked }) => ({
+    // Locked folders are named only while My eyes only is open in JustLink.
+    folders: visibleFolders(folders ?? [], status).map(({ id, name, icon, is_locked }) => ({
       id,
       name,
       icon,

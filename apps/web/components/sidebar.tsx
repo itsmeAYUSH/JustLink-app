@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { deleteSavedSearch, signOut } from "@/app/actions";
@@ -9,6 +11,8 @@ import { Avatar } from "./avatar";
 import { ThemeToggle } from "./theme-toggle";
 import { FolderMenu } from "./folder-menu";
 import { NewFolderButton } from "./folders";
+import { EyesOnlyButton } from "./vault";
+import { useLibraryFilters } from "./use-library-filters";
 import { InboxIcon, LayersIcon, LinkOffIcon, LockIcon, LogOutIcon, SearchIcon, StarIcon, TrashIcon, XIcon } from "./icons";
 
 export type SidebarFolder = Pick<Collection, "id" | "name" | "icon" | "is_public" | "is_locked" | "share_id">;
@@ -73,27 +77,77 @@ function Heading({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
+/** A folder in the sidebar, with its ⋯ menu over the right end of the row. */
+function FolderRow({
+  folder,
+  filters,
+  stats,
+  openFolders,
+}: {
+  folder: SidebarFolder;
+  filters: Filters | null;
+  stats: LibraryStats;
+  openFolders: string[];
+}) {
+  const current = filters ?? readFilters({});
+  const locked = folder.is_locked && !openFolders.includes(folder.id);
+  return (
+    <div className="group/row relative">
+      <Item
+        href={sectionHref(current, { collection: folder.id })}
+        active={filters?.collection === folder.id}
+        icon={folder.icon}
+        label={folder.is_public ? `${folder.name} · shared` : folder.name}
+        count={locked ? "locked" : (stats.collections[folder.id] ?? 0)}
+        folderRow
+      />
+      <div className="absolute inset-y-0 right-1 flex items-center lg:opacity-0 lg:group-focus-within/row:opacity-100 lg:group-hover/row:opacity-100">
+        <FolderMenu
+          variant="row"
+          folder={{
+            id: folder.id,
+            name: folder.name,
+            icon: folder.icon,
+            isPublic: folder.is_public,
+            isLocked: folder.is_locked,
+            shareId: folder.share_id,
+          }}
+          linkCount={locked ? null : (stats.collections[folder.id] ?? 0)}
+          current={filters?.collection === folder.id}
+        />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The sidebar's sections, folders (each with a ⋯ menu: rename, share, delete) and tags.
- * Off the library page `filters` is null and nothing is marked as the current section.
+ * Locked folders sit under My eyes only at the end of Folders, listed only while it's open.
+ * It lives in the layout, so it reads the current section from the URL; off the library page
+ * nothing is marked as current.
  */
 export function Sidebar({
-  filters,
   stats,
   collections,
   openFolders,
+  eyesOnlyOpen,
   savedSearches = [],
 }: {
-  filters: Filters | null;
   stats: LibraryStats;
+  /** Every folder the page may name: locked ones only while My eyes only is open. */
   collections: SidebarFolder[];
   /** Locked folders opened with the PIN for this visit. */
   openFolders: string[];
+  /** My eyes only is open, so the locked folders in `collections` are listed under it. */
+  eyesOnlyOpen: boolean;
   savedSearches?: SavedSearch[];
 }) {
+  const filters = useLibraryFilters();
   const current = filters ?? readFilters({});
   const inSection = filters !== null && !filters.collection && !filters.tag;
   const icon = "size-4";
+  const folders = collections.filter((collection) => !collection.is_locked);
+  const hidden = collections.filter((collection) => collection.is_locked);
 
   return (
     <nav aria-label="Library" className="text-sm">
@@ -107,37 +161,26 @@ export function Sidebar({
 
       <Heading action={<NewFolderButton variant="icon" />}>Folders</Heading>
       <div className="space-y-0.5">
-        {collections.map((collection) => {
-          const locked = collection.is_locked && !openFolders.includes(collection.id);
-          return (
-            <div key={collection.id} className="group/row relative">
-              <Item
-                href={sectionHref(current, { collection: collection.id })}
-                active={filters?.collection === collection.id}
-                icon={collection.icon}
-                label={collection.is_public ? `${collection.name} · shared` : collection.name}
-                count={locked ? "locked" : (stats.collections[collection.id] ?? 0)}
-                folderRow
-              />
-              <div className="absolute inset-y-0 right-1 flex items-center lg:opacity-0 lg:group-focus-within/row:opacity-100 lg:group-hover/row:opacity-100">
-                <FolderMenu
-                  variant="row"
-                  folder={{
-                    id: collection.id,
-                    name: collection.name,
-                    icon: collection.icon,
-                    isPublic: collection.is_public,
-                    isLocked: collection.is_locked,
-                    shareId: collection.share_id,
-                  }}
-                  linkCount={locked ? null : (stats.collections[collection.id] ?? 0)}
-                  current={filters?.collection === collection.id}
-                />
-              </div>
-            </div>
-          );
-        })}
-        {collections.length === 0 && <NewFolderButton />}
+        {folders.map((folder) => (
+          <FolderRow key={folder.id} folder={folder} filters={filters} stats={stats} openFolders={openFolders} />
+        ))}
+        {folders.length === 0 && <NewFolderButton />}
+        <EyesOnlyButton open={eyesOnlyOpen} />
+        {eyesOnlyOpen && (
+          <div className="ml-5 space-y-0.5 border-l border-line pl-1.5">
+            {hidden.map((folder) => (
+              <FolderRow key={folder.id} folder={folder} filters={filters} stats={stats} openFolders={openFolders} />
+            ))}
+            {hidden.length === 0 && (
+              <p className="px-2.5 py-1.5 text-xs text-muted">
+                Nothing hidden yet.{" "}
+                <Link href="/profile#locked-folders" className="font-medium text-brand hover:underline">
+                  Choose folders
+                </Link>
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {savedSearches.length > 0 && (

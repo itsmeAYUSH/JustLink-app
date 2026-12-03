@@ -13,9 +13,9 @@ import {
 } from "@/app/profile-actions";
 import { lockNow, removeKnownPin, setFolderLock, signInToRemovePin } from "@/app/vault-actions";
 import { AVATAR_SIZE, type Profile } from "@/lib/profile";
-import type { VaultStatus } from "@/lib/vault";
+import { EYES_ONLY_ID, type VaultStatus } from "@/lib/vault";
 import { Avatar } from "./avatar";
-import { AlertIcon, CheckIcon, LockIcon, MailIcon, SpinnerIcon, TrashIcon } from "./icons";
+import { AlertIcon, CheckIcon, EyeOffIcon, LockIcon, MailIcon, SpinnerIcon, TrashIcon } from "./icons";
 import { SubmitButton } from "./submit-button";
 import { useToast } from "./toast";
 import { SetupPin, UnlockPin, useVault } from "./vault";
@@ -350,7 +350,7 @@ export function PinSection({ status, lockedCount }: { status: VaultStatus; locke
     <Section
       id="pin"
       title="PIN for locked folders"
-      description="One 4-digit PIN locks any folders you choose. Like a password-protected folder, a locked folder asks for the PIN every time you open it and locks again when you close the tab."
+      description="One 4-digit PIN locks any folders you choose. They move to My eyes only in the sidebar: enter the PIN there and every locked folder opens, until you press Lock or close the tab."
     >
       {body ? (
         <div className="rounded-xl border border-line bg-subtle/60 p-6">
@@ -365,7 +365,7 @@ export function PinSection({ status, lockedCount }: { status: VaultStatus; locke
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">PIN is set · {folders}</p>
-              <p className="text-xs text-muted">Locked folders ask for it every time they&apos;re opened.</p>
+              <p className="text-xs text-muted">My eyes only asks for it each time you open it.</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -407,8 +407,20 @@ export function PinSection({ status, lockedCount }: { status: VaultStatus; locke
 
 type LockableFolder = { id: string; name: string; icon: string; locked: boolean };
 
-/** Every folder with a lock switch. Changing one asks for the PIN first. */
-export function LockedFoldersSection({ folders, hasPin }: { folders: LockableFolder[]; hasPin: boolean }) {
+/**
+ * Every folder with a lock switch; locked folders are only listed while My eyes only is open.
+ * Changing one asks for the PIN first.
+ */
+export function LockedFoldersSection({
+  folders,
+  hasPin,
+  hiddenFolders,
+}: {
+  folders: LockableFolder[];
+  hasPin: boolean;
+  /** Some folders are locked, and left out of `folders` because My eyes only is closed. */
+  hiddenFolders: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
   const vault = useVault();
@@ -416,18 +428,20 @@ export function LockedFoldersSection({ folders, hasPin }: { folders: LockableFol
   const [, startTransition] = useTransition();
 
   async function toggle(folder: LockableFolder) {
+    // While My eyes only is open the PIN counts as checked, and it stays open after the change.
+    const keepOpen = vault.status.eyesOnlyOpen;
     if (busy || !(await vault.ensureUnlocked())) return;
     setBusy(folder.id);
     startTransition(async () => {
       const result = await setFolderLock(folder.id, !folder.locked);
-      await lockNow(); // the PIN check was for this change only
+      if (!keepOpen) await lockNow(); // the PIN check was for this change only
       setBusy(null);
       toast.show(
         result.ok
           ? {
               message: folder.locked
-                ? `${folder.icon} ${folder.name} is no longer locked`
-                : `${folder.icon} ${folder.name} is locked`,
+                ? `${folder.icon} ${folder.name} is no longer in My eyes only`
+                : `${folder.icon} ${folder.name} moved to My eyes only`,
             }
           : { message: result.message, tone: "error" },
       );
@@ -438,16 +452,29 @@ export function LockedFoldersSection({ folders, hasPin }: { folders: LockableFol
   return (
     <Section
       id="locked-folders"
-      title="Locked folders"
-      description="Choose which folders need your PIN. A locked folder is hidden everywhere else, asks for the PIN every time it's opened, and can't be shared."
+      title="My eyes only"
+      description="Choose which folders to lock. Locked folders move to My eyes only in the sidebar, where even their names stay hidden until you open it with your PIN. They can't be shared."
     >
       {!hasPin && (
         <p className="mb-4 rounded-lg bg-subtle px-3.5 py-2.5 text-sm text-muted">
           Set a PIN above first, then lock any folder here.
         </p>
       )}
+      {hiddenFolders && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-subtle px-3.5 py-2.5 text-sm text-muted">
+          <EyeOffIcon className="size-4 shrink-0" />
+          <p className="min-w-0 flex-1">Folders in My eyes only are hidden here too.</p>
+          <button
+            type="button"
+            onClick={() => void vault.ensureUnlocked(EYES_ONLY_ID)}
+            className="font-medium text-brand hover:underline"
+          >
+            Show them
+          </button>
+        </div>
+      )}
       {folders.length === 0 ? (
-        <p className="text-sm text-muted">You don&apos;t have any folders yet.</p>
+        !hiddenFolders && <p className="text-sm text-muted">You don&apos;t have any folders yet.</p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
           {folders.map((folder) => (

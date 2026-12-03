@@ -1,13 +1,15 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { Frame } from "@/components/app-frame";
 import { LibraryView, type LibraryFolder } from "@/components/library-view";
 import { readFilters } from "@/lib/filters";
 import type { LibraryStats, LinkListItem } from "@/lib/links";
 import { GRID_COLUMNS_COOKIE, readGridColumns } from "@/lib/preferences";
+import { visibleFolders, type VaultStatus } from "@/lib/vault";
 
 /**
  * Development only: the library screen with sample data, so the design can be
- * checked without signing in. Try ?view=list, ?filter=trash or ?collection=<id>.
+ * checked without signing in. Try ?view=list, ?filter=trash, ?collection=<id> or ?eyes=open.
  * Buttons that save something do nothing useful here.
  */
 
@@ -135,23 +137,47 @@ export default async function DesignPreview({ searchParams }: PageProps<"/design
     : inTrash
       ? LINKS.slice(0, 3).map((item, index) => ({ ...item, deleted_at: new Date(now - (index + 1) * day).toISOString() }))
       : LINKS;
+  // ?eyes=open shows My eyes only open, with its locked folders listed and open.
+  const eyesOnlyOpen = params.eyes === "open";
+  const locked = FOLDERS.filter((folder) => folder.is_locked).map((folder) => folder.id);
+  const vault: VaultStatus = {
+    hasPin: true,
+    blockedUntil: null,
+    openFolders: eyesOnlyOpen ? locked : [],
+    eyesOnlyOpen,
+    pinChecked: eyesOnlyOpen,
+    lockedFolders: locked.length,
+  };
+  const collections = visibleFolders(FOLDERS, vault);
+  const stats = { ...STATS, pending: params.pending === "1" ? 4 : 0 };
 
+  // Outside the (app) layout, so it draws the frame itself, from the same sample data.
   return (
-    <LibraryView
-      user={{ email: "you@example.com", name: "Alex Doe", avatarUrl: null }}
-      filters={filters}
-      collections={FOLDERS}
-      vault={{ hasPin: true, blockedUntil: null, openFolders: [], pinChecked: false }}
-      stats={{ ...STATS, pending: params.pending === "1" ? 4 : 0 }}
-      links={links}
-      total={links.length}
-      pages={1}
-      error={null}
-      hideImages={params.images === "off"}
-      gridColumns={readGridColumns((await cookies()).get(GRID_COLUMNS_COOKIE)?.value)}
-      prefillUrl=""
-      shareUrl={null}
-      savedSearches={[]}
-    />
+    <Frame
+      data={{
+        user: { email: "you@example.com", name: "Alex Doe", avatarUrl: null },
+        collections,
+        stats,
+        vault,
+        savedSearches: [],
+      }}
+    >
+      <LibraryView
+        filters={filters}
+        collections={collections}
+        hiddenFolder={Boolean(filters.collection && !eyesOnlyOpen && locked.includes(filters.collection))}
+        vault={vault}
+        stats={stats}
+        links={links}
+        total={links.length}
+        pages={1}
+        error={null}
+        hideImages={params.images === "off"}
+        gridColumns={readGridColumns((await cookies()).get(GRID_COLUMNS_COOKIE)?.value)}
+        prefillUrl=""
+        shareUrl={null}
+        savedSearches={[]}
+      />
+    </Frame>
   );
 }

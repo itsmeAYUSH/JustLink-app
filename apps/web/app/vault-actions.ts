@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { VaultResult } from "@/lib/vault";
+import { EYES_ONLY_ID, type VaultResult } from "@/lib/vault";
 
 /**
  * Server Actions for locked folders. Each one calls a database function that checks
@@ -39,6 +39,8 @@ export async function createPin(pin: string, confirm: string): Promise<VaultResu
 /**
  * Checks the PIN. With a folder, opens that folder for this visit (it locks again when
  * you leave it); without one, only marks the PIN as checked, to lock a folder or change the PIN.
+ * With EYES_ONLY_ID, opens My eyes only: its folders are listed, and every one of them opens too,
+ * so the PIN isn't asked for again inside it.
  */
 export async function unlockWithPin(pin: string, folderId?: string | null): Promise<VaultResult> {
   if (!PIN.test(pin)) return { ok: false, message: "Enter your 4-digit PIN." };
@@ -47,6 +49,11 @@ export async function unlockWithPin(pin: string, folderId?: string | null): Prom
   if (error) return { ok: false, message: error.message };
 
   const result = (data ?? {}) as { ok?: boolean; error?: string; attemptsLeft?: number; blockedUntil?: string | null };
+  if (result.ok && folderId === EYES_ONLY_ID) {
+    // The PIN was right, so these succeed; each folder still gets its own open, as the database expects.
+    const { data: locked } = await supabase.from("collections").select("id").eq("is_locked", true);
+    await Promise.all((locked ?? []).map(({ id }) => supabase.rpc("unlock_vault", { pin, folder: id })));
+  }
   if (result.ok) return done();
   if (result.error === "no-pin") return { ok: false, message: "Set a PIN first." };
   if (result.error === "blocked") {

@@ -123,6 +123,7 @@ export type Database = {
       lock_vault: { Args: { folder?: string | null }; Returns: undefined };
       keep_folder_open: { Args: { folder: string }; Returns: boolean };
       set_folder_locked: { Args: { folder: string; locked: boolean }; Returns: undefined };
+      is_locked_folder: { Args: { folder: string }; Returns: boolean };
       reset_vault: { Args: Record<PropertyKey, never>; Returns: Json };
       remove_vault_pin: { Args: Record<PropertyKey, never>; Returns: undefined };
       account_is_active: { Args: Record<PropertyKey, never>; Returns: boolean };

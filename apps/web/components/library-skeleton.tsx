@@ -1,5 +1,9 @@
+import type { GridColumns } from "@/lib/preferences";
+import { AppHeader } from "./app-shell";
+import { GRID_COLUMNS, PAGE_WIDTH } from "./library-view";
+
 /** A grey block that pulses; the building piece of the loading screens. */
-function Bar({ className = "" }: { className?: string }) {
+export function Bar({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-md bg-subtle ${className}`} />;
 }
 
@@ -18,42 +22,33 @@ function CardSkeleton() {
 }
 
 /**
- * What the library shows while another page, view or filter loads: the sidebar, header and a
- * grid of cards as grey blocks, in roughly the same places as the real thing.
+ * What the library shows while another view, filter or page of links loads: the header and a
+ * grid of cards as grey blocks, at the same width and spacing as the real page. The sidebar is
+ * in the layout, so it stays as it is.
  */
-export function LibrarySkeleton() {
+export function LibrarySkeleton({ gridColumns }: { gridColumns: GridColumns }) {
   return (
-    <div className="flex min-h-dvh" role="status" aria-label="Loading your links">
-      <aside className="hidden w-64 shrink-0 flex-col gap-3 border-r border-line bg-surface p-4 lg:flex">
-        <Bar className="mb-3 h-7 w-28" />
-        {Array.from({ length: 5 }, (_, index) => (
-          <Bar key={index} className="h-8 w-full" />
-        ))}
-        <Bar className="mt-4 h-3 w-16" />
-        {Array.from({ length: 4 }, (_, index) => (
-          <Bar key={index} className="h-7 w-5/6" />
-        ))}
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <Bar className="h-6 w-32" />
-          <div className="flex-1" />
-          <Bar className="h-9 w-40 sm:w-60" />
+    <>
+      <AppHeader>
+        <Bar className="h-5 w-32" />
+      </AppHeader>
+      <main
+        role="status"
+        aria-label="Loading your links"
+        className={`@container mx-auto flex w-full ${PAGE_WIDTH[gridColumns]} min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-8 sm:px-6 sm:pt-5 lg:px-8`}
+      >
+        <Bar className="h-10 w-full" />
+        <div className="flex gap-2">
+          <Bar className="h-9 flex-1" />
+          <Bar className="h-9 w-24" />
+          <Bar className="h-9 w-24" />
         </div>
-        <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-4 pb-8 sm:px-6 lg:px-8">
-          <Bar className="h-10 w-full" />
-          <div className="flex gap-2">
-            <Bar className="h-9 flex-1" />
-            <Bar className="h-9 w-24" />
-            <Bar className="h-9 w-24" />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, index) => (
-              <CardSkeleton key={index} />
-            ))}
-          </div>
-        </main>
-      </div>
-    </div>
+        <div className={`grid gap-4 ${GRID_COLUMNS[gridColumns]}`}>
+          {Array.from({ length: 8 }, (_, index) => (
+            <CardSkeleton key={index} />
+          ))}
+        </div>
+      </main>
+    </>
   );
 }

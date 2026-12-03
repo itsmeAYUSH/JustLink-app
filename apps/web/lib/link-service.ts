@@ -162,6 +162,8 @@ export async function resolveFolder(
       .insert({ name: newName, icon: preset?.icon ?? "📁", user_id: userId })
       .select("id, name, icon")
       .single();
+    // 23505: the name belongs to a folder hidden in My eyes only.
+    if (error?.code === "23505") return { error: "You already have a folder with that name." };
     if (error) return { error: `Couldn't create the folder: ${error.message}` };
     return { folder: data };
   }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppFrame } from "@/components/app-frame";
+import { AppHeader } from "@/components/app-shell";
 import { Avatar } from "@/components/avatar";
 import {
   AccountSection,
@@ -16,7 +16,7 @@ import {
 import { RemovePinPrompt } from "@/components/vault";
 import { displayName, profileFromUser } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { readVaultStatus } from "@/lib/vault";
+import { readVaultStatus, visibleFolders } from "@/lib/vault";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -39,17 +39,25 @@ export default async function ProfilePage({
     supabase.rpc("vault_status"),
     supabase.from("collections").select("id, name, icon, is_locked").order("name"),
   ]);
-  const folders = (folderRows ?? []).map(({ id, name, icon, is_locked }) => ({ id, name, icon, locked: is_locked }));
-  const lockedCount = folders.filter((folder) => folder.locked).length;
+  const vault = readVaultStatus(vaultJson);
+  // The database hides locked folders' rows while My eyes only is closed, but still counts them.
+  const lockedCount = Math.max(vault.lockedFolders, (folderRows ?? []).filter((folder) => folder.is_locked).length);
+  // Locked folders are listed by name only while My eyes only is open.
+  const folders = visibleFolders(folderRows ?? [], vault).map(({ id, name, icon, is_locked }) => ({
+    id,
+    name,
+    icon,
+    locked: is_locked,
+  }));
 
   const profile = profileFromUser(user);
   if (!profile) redirect("/login?next=/profile");
-  const vault = readVaultStatus(vaultJson);
 
   return (
-    <AppFrame
-      header={<span className="truncate text-base font-semibold tracking-tight sm:text-lg">Profile</span>}
-    >
+    <>
+      <AppHeader>
+        <span className="truncate text-base font-semibold tracking-tight sm:text-lg">Profile</span>
+      </AppHeader>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-8 sm:pt-5">
         <Link href="/" className="mb-4 inline-block text-sm text-muted hover:text-ink">
           ← Back to your library
@@ -69,12 +77,16 @@ export default async function ProfilePage({
           <EmailSection email={profile.email} />
           <PasswordSection />
           <PinSection status={vault} lockedCount={lockedCount} />
-          <LockedFoldersSection folders={folders} hasPin={vault.hasPin} />
+          <LockedFoldersSection
+            folders={folders}
+            hasPin={vault.hasPin}
+            hiddenFolders={lockedCount > 0 && !vault.eyesOnlyOpen}
+          />
           <AccountSection />
           <DeleteAccountSection email={profile.email} />
         </div>
       </main>
       {params["reset-pin"] === "1" && <RemovePinPrompt returnTo="/profile" />}
-    </AppFrame>
+    </>
   );
 }

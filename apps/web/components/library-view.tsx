@@ -3,13 +3,12 @@ import type { ReactNode } from "react";
 import { hrefFor, type Filters } from "@/lib/filters";
 import { displayTitle, TRASH_DAYS, type Collection, type LibraryStats, type LinkListItem } from "@/lib/links";
 import type { GridColumns } from "@/lib/preferences";
-import type { Profile } from "@/lib/profile";
 import type { VaultStatus } from "@/lib/vault";
 import { AddLinkForm } from "./add-link-form";
+import { AppHeader } from "./app-shell";
 import { BrokenBanner } from "./broken-banner";
 import type { SavedSearch } from "@/lib/saved-searches";
 import { SaveSearchButton } from "./save-search-button";
-import { Frame } from "./app-frame";
 import { EmptyTrashButton } from "./empty-trash-button";
 import { FolderMenu } from "./folder-menu";
 import { GridIcon, LayersIcon, ListIcon, SearchIcon, TrashIcon } from "./icons";
@@ -23,9 +22,11 @@ import { FolderSession, LockedFolderScreen } from "./vault";
 export type LibraryFolder = Pick<Collection, "id" | "name" | "icon" | "is_public" | "is_locked" | "share_id">;
 
 type LibraryViewProps = {
-  user: Profile | null;
   filters: Filters;
+  /** Already passed through visibleFolders(): no locked folder while My eyes only is closed. */
   collections: LibraryFolder[];
+  /** The folder asked for is in My eyes only, which is closed: show its lock screen, nameless. */
+  hiddenFolder?: boolean;
   vault: VaultStatus;
   stats: LibraryStats;
   links: LinkListItem[];
@@ -47,21 +48,22 @@ type LibraryViewProps = {
  * takes part of it: each card stays at least about 200px wide, so a narrow space shows
  * fewer than the chosen number per row.
  */
-const GRID_COLUMNS: Record<GridColumns, string> = {
+export const GRID_COLUMNS: Record<GridColumns, string> = {
   3: "@xl:grid-cols-2 @3xl:grid-cols-3",
   4: "@xl:grid-cols-2 @3xl:grid-cols-3 @4xl:grid-cols-4",
   5: "@lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4 @5xl:grid-cols-5",
 };
 
 /** More cards per row get a wider page on big screens, so the cards keep a similar size. */
-const PAGE_WIDTH: Record<GridColumns, string> = {
+export const PAGE_WIDTH: Record<GridColumns, string> = {
   3: "max-w-6xl",
   4: "max-w-7xl",
   5: "max-w-[100rem]",
 };
 
-function title(filters: Filters, folder: LibraryFolder | undefined): ReactNode {
+function title(filters: Filters, folder: LibraryFolder | undefined, hidden: boolean): ReactNode {
   if (filters.collection) {
+    if (hidden) return "My eyes only";
     return folder ? (
       <>
         <span aria-hidden="true" className="mr-2 font-normal">
@@ -79,11 +81,11 @@ function title(filters: Filters, folder: LibraryFolder | undefined): ReactNode {
   ];
 }
 
-/** The signed-in library: the sidebar, the add box and the links, from data the page loaded. */
+/** The signed-in library: the header, the add box and the links, from data the page loaded. */
 export function LibraryView({
-  user,
   filters,
   collections,
+  hiddenFolder = false,
   vault,
   stats,
   links,
@@ -105,7 +107,7 @@ export function LibraryView({
   // Locked folders opened with the PIN for this visit (they lock again when left).
   const openFolders = vault.openFolders;
   // A locked folder shows its lock screen until the PIN is entered in this browser.
-  const lockedAway = Boolean(current?.is_locked && !openFolders.includes(current.id));
+  const lockedAway = hiddenFolder || Boolean(current?.is_locked && !openFolders.includes(current.id));
   // The add-link box only shows in the folder views: in Favorites, Trash or a tag, a new
   // link wouldn't be in the list. The bookmarklet's /?url=... always gets it.
   const canAddLinks = !lockedAway && (Boolean(prefillUrl) || inFolders);
@@ -116,7 +118,7 @@ export function LibraryView({
 
   const header = (
     <>
-      <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{title(filters, current)}</h1>
+      <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{title(filters, current, hiddenFolder)}</h1>
       {!lockedAway && (
         <>
           <span className="shrink-0 pt-0.5 text-xs font-medium text-muted tabular-nums sm:text-sm">{total}</span>
@@ -141,7 +143,8 @@ export function LibraryView({
   );
 
   return (
-    <Frame data={{ user, collections, stats, vault, savedSearches }} filters={filters} header={header}>
+    <>
+      <AppHeader>{header}</AppHeader>
       <main className={`@container mx-auto flex w-full ${PAGE_WIDTH[gridColumns]} min-w-0 flex-1 flex-col px-4 pt-4 pb-8 sm:px-6 sm:pt-5 lg:px-8`}>
         {canAddLinks && (
           <section className="mb-4">
@@ -151,7 +154,7 @@ export function LibraryView({
 
         {pending > 0 && <PendingBanner count={pending} />}
 
-        {current?.is_locked && !lockedAway && <FolderSession key={current.id} folderId={current.id} />}
+        {current?.is_locked && !lockedAway && <FolderSession />}
 
         {!filters.collection && filters.scope === "broken" && !filters.q && !filters.tag && <BrokenBanner count={total} />}
 
@@ -166,10 +169,13 @@ export function LibraryView({
           </section>
         )}
 
-        {lockedAway && current ? (
+        {lockedAway ? (
           /* In the middle of the space beside the sidebar. */
           <div className="flex flex-1 items-center justify-center py-8">
-            <LockedFolderScreen folderId={current.id} name={current.name} icon={current.icon} />
+            <LockedFolderScreen
+              key={current?.id ?? "hidden"}
+              folder={current ? { id: current.id, name: current.name, icon: current.icon } : null}
+            />
           </div>
         ) : (
           /* Keyed by the filters, so moving to another page or view starts a fresh selection. */
@@ -318,6 +324,6 @@ export function LibraryView({
           </SelectionProvider>
         )}
       </main>
-    </Frame>
+    </>
   );
 }

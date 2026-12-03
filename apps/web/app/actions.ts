@@ -395,7 +395,7 @@ const SEARCH_SCOPES = ["all", "favorites", "unsorted", "trash", "broken"] as con
 /** Keeps the search on screen (words, #tag, section or folder) under a name in the sidebar. */
 export async function saveSearch(formData: FormData): Promise<void> {
   const { supabase } = await requireUser();
-  const name = str(formData, "name").replace(/s+/g, " ").slice(0, 60);
+  const name = str(formData, "name").replace(/\s+/g, " ").slice(0, 60);
   const scope = str(formData, "scope");
   const collection = str(formData, "collection");
   const q = str(formData, "q").slice(0, 200);
@@ -467,8 +467,15 @@ export async function createFolders(_prev: CreateFoldersState, formData: FormDat
     .select("id, name, icon");
   if (error) return { status: "error", message: error.message };
 
-  revalidatePath("/");
   const created = data ?? [];
+  // Nothing new: every name was taken after all, by a folder hidden in My eyes only.
+  if (created.length === 0) {
+    return {
+      status: "error",
+      message: presets.length === 0 ? "You already have a folder with that name." : "You already have those folders.",
+    };
+  }
+  revalidatePath("/");
   const [first] = created;
   return {
     status: "success",
@@ -611,9 +618,14 @@ export async function importBookmarks(_prev: ImportState, formData: FormData): P
       for (const collection of existing ?? []) folderIds.set(collection.name, collection.id);
       const missing = names.filter((name) => !folderIds.has(name));
       if (missing.length) {
+        // A name taken by a folder hidden in My eyes only is skipped: its links go to No folder,
+        // since a closed locked folder takes no links.
         const { data: created, error } = await supabase
           .from("collections")
-          .insert(missing.map((name) => ({ name, user_id: user.id, icon: "📂" })))
+          .upsert(
+            missing.map((name) => ({ name, user_id: user.id, icon: "📂" })),
+            { onConflict: "user_id,name", ignoreDuplicates: true },
+          )
           .select("id, name");
         if (error) return { status: "error", message: `Could not create folders: ${error.message}` };
         for (const collection of created ?? []) folderIds.set(collection.name, collection.id);

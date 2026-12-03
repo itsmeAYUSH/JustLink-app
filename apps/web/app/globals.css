@@ -139,6 +139,14 @@
 @custom-variant shorter (@media (max-height: 720px));
 @custom-variant shortest (@media (max-height: 600px));
 
+/*
+ * Always keep room for the scrollbar, so the page doesn't jump sideways when a short screen
+ * (a loading state) gives way to one that scrolls, or the other way round.
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   @apply bg-canvas text-ink antialiased;
   background-image:

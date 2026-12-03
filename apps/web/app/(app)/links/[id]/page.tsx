@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { cache } from "react";
 import { refreshLink, restoreLink, trashLinkAndGoHome } from "@/app/actions";
-import { AppFrame } from "@/components/app-frame";
+import { AppHeader } from "@/components/app-shell";
 import { DeleteLinkButton } from "@/components/delete-link-button";
 import { FallbackImage } from "@/components/fallback-image";
 import { LinkActions } from "@/components/link-actions";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/links";
 import { HIDE_IMAGES_COOKIE } from "@/lib/preferences";
 import { createClient } from "@/lib/supabase/server";
+import { readVaultStatus, visibleFolders } from "@/lib/vault";
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
@@ -71,13 +72,16 @@ export default async function LinkPage({ params }: PageProps<"/links/[id]">) {
   const { id } = await params;
   const supabase = await createClient();
   const hideImages = (await cookies()).get(HIDE_IMAGES_COOKIE)?.value === "1";
-  const [link, { data: collections }] = await Promise.all([
+  const [link, { data: folderRows }, { data: vaultJson }] = await Promise.all([
     getLink(id),
     supabase.from("collections").select("id, name, icon, is_locked").order("name"),
+    supabase.rpc("vault_status"),
   ]);
   if (!link) notFound();
 
-  const collection = collections?.find((item) => item.id === link.collection_id);
+  // Locked folders are named only while My eyes only is open.
+  const collections = visibleFolders(folderRows ?? [], readVaultStatus(vaultJson));
+  const collection = collections.find((item) => item.id === link.collection_id);
   const description = displayDescription(link);
   const metaTags = readMetaTags(link.meta_tags);
   const themeColor = safeColor(link.theme_color);
@@ -85,16 +89,15 @@ export default async function LinkPage({ params }: PageProps<"/links/[id]">) {
     link.image_width && link.image_height ? `${link.image_width} × ${link.image_height}` : null;
 
   return (
-    <AppFrame
-      header={
+    <>
+      <AppHeader>
         <span className="truncate text-base font-semibold tracking-tight sm:text-lg">
           {link.site_name ?? hostname(link.url)}
         </span>
-      }
-    >
+      </AppHeader>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-4 pb-8 sm:pt-5">
         {/* A link in a locked folder: this page counts as inside the folder, so it stays open here. */}
-        {collection?.is_locked && <FolderSession key={collection.id} folderId={collection.id} />}
+        {collection?.is_locked && <FolderSession />}
         <Link
           href={
             link.deleted_at
@@ -218,7 +221,7 @@ export default async function LinkPage({ params }: PageProps<"/links/[id]">) {
               keywords: link.keywords,
               collection_id: link.collection_id,
             }}
-            collections={collections ?? []}
+            collections={collections}
           />
         </section>
 
@@ -311,6 +314,6 @@ export default async function LinkPage({ params }: PageProps<"/links/[id]">) {
           </details>
         </section>
       </main>
-    </AppFrame>
+    </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { isAuthRetryableFetchError, isAuthWeakPasswordError, type AuthError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
+import { safeNextPath } from "@/lib/safe-next";
 import { siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,13 +34,6 @@ const ACCOUNT_DELETED = {
 async function accountIsActive(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
   const { data } = await supabase.rpc("account_is_active");
   return data !== false;
-}
-
-/** Only allow same-site relative paths after login. */
-function safeNext(value: FormDataEntryValue | null): string {
-  const next = typeof value === "string" ? value : "";
-  // "//host" and "/\host" would leave the site.
-  return /^\/(?![/\\])/.test(next) ? next : "/";
 }
 
 /** Turns a Supabase auth error into something a person can act on. */
@@ -105,7 +99,8 @@ export async function authenticate(_prev: AuthState, formData: FormData): Promis
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const mode: AuthMode = formData.get("intent") === "signup" ? "signup" : "signin";
-  const next = safeNext(formData.get("next"));
+  // Only a path on this site, so a crafted sign-in link can't send someone elsewhere afterwards.
+  const next = safeNextPath(formData.get("next"));
 
   // The form checks these first; this is the fallback for when its script hasn't loaded.
   if (!email) return { status: "error", field: "email", message: "Enter your email address.", email };
