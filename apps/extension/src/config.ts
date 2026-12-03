@@ -1,6 +1,6 @@
 /**
- * Where the JustLink web app runs. The build replaces this with JUSTLINK_APP_URL when
- * that is set (e.g. JUSTLINK_APP_URL=https://justlink.app pnpm --filter extension build),
- * and gives the extension permission for that site only.
+ * Where the JustLink web app runs. The build writes the real value into dist/config.js:
+ * the live app by default, http://localhost:3000 with `build:local`, or JUSTLINK_APP_URL
+ * when that is set. It also gives the extension permission for that site only.
  */
-export const APP_URL = "http://localhost:3000";
+export const APP_URL = "https://just-link.vercel.app";

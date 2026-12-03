@@ -113,21 +113,23 @@ Open http://localhost:3000, create an account and paste a link.
 ### 6. Browser extension (optional)
 
 ```bash
-pnpm --filter extension build
+pnpm --filter extension build:local
 ```
 
-Then in Chrome or Edge open `chrome://extensions` (`edge://extensions`), switch on **Developer mode**, click **Load unpacked** and pick `apps/extension/dist`. Pin the JustLink icon to the toolbar.
+This builds it for `http://localhost:3000`, to use with `pnpm dev`. Then in Chrome or Edge open `chrome://extensions` (`edge://extensions`), switch on **Developer mode**, click **Load unpacked** and pick `apps/extension/dist`. Pin the JustLink icon to the toolbar.
 
 - **Sign in once on the website.** The extension uses that same session, so it has no sign-in of its own.
 - **Click the icon** (or press Alt+Shift+S) on any page. Nothing is saved until you press **Save**: first pick a folder (none by default: it just goes into All links; press 1–9 to pick one, or type a new folder name), adjust the title, and add tags or a note if you like. A page you saved before opens with its folder, tags and note, ready to **Update**. **Ctrl+Enter** (⌘+Enter on a Mac) saves from anywhere in the popup. Right-click a page or a link for a quick **Save to JustLink**, with no folder.
 - **Better previews:** the extension sends the page's `<head>` as your browser sees it, so pages behind bot checks or a login get their real title and image.
 - **Open selected links as tabs:** with the extension installed, **Open** in the dashboard's selection bar opens every link at once, with no pop-up blocking.
 
-For your live site, build it for that address (the extension only gets access to that one site):
+For the live site, build it without `:local` (the extension only gets access to that one site):
 
 ```bash
-JUSTLINK_APP_URL=https://your-domain.com pnpm --filter extension build
+pnpm --filter extension build
 ```
+
+That targets the live app at `https://just-link.vercel.app` (set in `apps/extension/scripts/build.mjs`). For another deployment, set `JUSTLINK_APP_URL` first: `$env:JUSTLINK_APP_URL="https://your-domain.com"` in PowerShell, or `JUSTLINK_APP_URL=https://your-domain.com` before the command in bash.
 
 After changing the extension's code, run the build again and click the reload icon on its card in `chrome://extensions`. To work on the popup's design without reloading, `pnpm --filter extension preview` shows every popup state with sample data at http://localhost:4599/preview/.
 

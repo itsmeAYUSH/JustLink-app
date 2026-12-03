@@ -1,6 +1,7 @@
 // Builds the extension into dist/, ready for chrome://extensions → "Load unpacked".
-//   pnpm --filter extension build                                     (for http://localhost:3000)
-//   JUSTLINK_APP_URL=https://your-domain.com pnpm --filter extension build   (for your live site)
+//   pnpm --filter extension build          (for the live app, LIVE_APP_URL below)
+//   pnpm --filter extension build:local    (for http://localhost:3000, while developing)
+// JUSTLINK_APP_URL, when set, overrides both (e.g. for another deployment).
 import { execFileSync } from "node:child_process";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -10,7 +11,12 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
 
-const appUrl = new URL(process.env.JUSTLINK_APP_URL || "http://localhost:3000");
+/** Where the live JustLink web app runs. Keep in step with src/config.ts. */
+const LIVE_APP_URL = "https://just-link.vercel.app";
+const LOCAL_APP_URL = "http://localhost:3000";
+
+const local = process.argv.includes("--local");
+const appUrl = new URL(process.env.JUSTLINK_APP_URL || (local ? LOCAL_APP_URL : LIVE_APP_URL));
 if (appUrl.protocol !== "https:" && appUrl.protocol !== "http:") {
   throw new Error(`JUSTLINK_APP_URL must be an http(s) address, got ${appUrl.href}`);
 }

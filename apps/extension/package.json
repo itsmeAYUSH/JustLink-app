@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:local": "node scripts/build.mjs --local",
     "check-types": "tsc -p tsconfig.json --noEmit",
     "icons": "node scripts/make-icons.mjs",
     "preview": "node scripts/preview.mjs"
