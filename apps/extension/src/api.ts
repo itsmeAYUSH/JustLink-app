@@ -9,7 +9,7 @@ import { APP_URL } from "./config.js";
 /** `locked`: locked with the account's PIN; `open`: opened with it in JustLink right now. */
 export type Folder = { id: string; name: string; icon: string; locked?: boolean; open?: boolean };
 
-export type Session = { signedIn: false } | { signedIn: true; email: string | null; folders: Folder[] };
+type Session = { signedIn: false } | { signedIn: true; email: string | null; folders: Folder[] };
 
 export type SavedLink = {
   id: string;
@@ -26,7 +26,7 @@ export type SavedLink = {
 };
 
 /** What the popup sends on Save. Leaving out a folder keeps a saved link where it is. */
-export type SaveInput = {
+type SaveInput = {
   url: string;
   html?: string;
   folderId?: string | null;

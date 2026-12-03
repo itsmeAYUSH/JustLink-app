@@ -37,7 +37,7 @@ import { useToast } from "./toast";
  * Four boxes for a 4-digit PIN. One real input sits over them, so typing, pasting,
  * Backspace and phone number pads all just work. Calls `onComplete` at the 4th digit.
  */
-export function PinInput({
+function PinInput({
   onComplete,
   disabled = false,
   invalid = false,

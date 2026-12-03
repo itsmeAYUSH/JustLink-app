@@ -494,7 +494,7 @@ export async function updateCollection(_prev: CollectionState, formData: FormDat
   return { status: "success", message: "Saved." };
 }
 
-export type MoveLinksState = { error?: string; count?: number; folder?: Folder | null } | null;
+type MoveLinksState = { error?: string; count?: number; folder?: Folder | null } | null;
 
 /**
  * Moves links into a folder: "folder" is its id ("" for no folder), or "new_folder" names

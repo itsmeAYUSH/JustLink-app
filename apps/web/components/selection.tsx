@@ -22,7 +22,7 @@ import { idsFormData, useToast } from "./toast";
 type Item = { id: string; title: string; url: string };
 
 /** "library": selected links can be moved to the Trash. "trash": restored or deleted for good. */
-export type SelectionMode = "library" | "trash";
+type SelectionMode = "library" | "trash";
 
 type Selection = {
   selecting: boolean;

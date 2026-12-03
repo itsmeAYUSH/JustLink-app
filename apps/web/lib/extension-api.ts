@@ -14,7 +14,7 @@ import { createClient } from "./supabase/server";
  * custom header on a cross-site request without a CORS preflight, which we never
  * answer, so a forged request can't ride on the session cookie.
  */
-export const CLIENT_HEADER = "x-justlink-client";
+const CLIENT_HEADER = "x-justlink-client";
 
 export function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });

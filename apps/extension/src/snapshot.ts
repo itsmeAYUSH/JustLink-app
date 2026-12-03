@@ -7,7 +7,7 @@ export type PageInfo = { html: string; title: string; image: string; siteName: s
  * it, without scripts and styles: the server reads titles, descriptions, images and
  * icons from it, so pages behind bot checks or a login still get a proper preview.
  */
-export function readPage(): PageInfo {
+function readPage(): PageInfo {
   const meta = (selector: string) => document.querySelector<HTMLMetaElement>(selector)?.content?.trim() ?? "";
   const absolute = (value: string) => {
     try {

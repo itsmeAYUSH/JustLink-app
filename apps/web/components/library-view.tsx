@@ -22,7 +22,7 @@ import { FolderSession, LockedFolderScreen } from "./vault";
 
 export type LibraryFolder = Pick<Collection, "id" | "name" | "icon" | "is_public" | "is_locked" | "share_id">;
 
-export type LibraryViewProps = {
+type LibraryViewProps = {
   user: Profile | null;
   filters: Filters;
   collections: LibraryFolder[];

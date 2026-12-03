@@ -16,7 +16,7 @@ import { ToastProvider } from "./toast";
 import { VaultProvider } from "./vault";
 
 /** What the sidebar shows. */
-export type FrameData = {
+type FrameData = {
   user: Profile | null;
   collections: SidebarFolder[];
   stats: LibraryStats;
@@ -105,7 +105,7 @@ export async function Frame({
 }
 
 /** The sidebar's data, for pages that don't load it themselves. */
-export async function loadFrameData(): Promise<FrameData> {
+async function loadFrameData(): Promise<FrameData> {
   const supabase = await createClient();
   const [{ data: userData }, { data: collectionRows }, { data: statsJson }, { data: vaultJson }, { data: searchRows }] = await Promise.all([
     supabase.auth.getUser(),

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-export type SharedLink = {
+type SharedLink = {
   id: string;
   url: string;
   title: string | null;
@@ -14,7 +14,7 @@ export type SharedLink = {
   tags: string[];
 };
 
-export type SharedCollection = { name: string; icon: string; links: SharedLink[] };
+type SharedCollection = { name: string; icon: string; links: SharedLink[] };
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 

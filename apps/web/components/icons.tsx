@@ -101,12 +101,6 @@ export const CapsLockIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const SparkleIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M12 3.5 13.9 9l5.6 2-5.6 2L12 18.5 10.1 13l-5.6-2 5.6-2Z" />
-  </Icon>
-);
-
 export const ImageIcon = (props: IconProps) => (
   <Icon {...props}>
     <rect x="3" y="3" width="18" height="18" rx="3" />
@@ -190,12 +184,6 @@ export const CheckSquareIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const FolderIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
-  </Icon>
-);
-
 export const FolderMoveIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
@@ -263,20 +251,6 @@ export const InboxIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M3 13h5l1.5 3h5L16 13h5" />
     <path d="M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l2.5-8Z" />
-  </Icon>
-);
-
-export const ArchiveIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <rect x="3" y="4" width="18" height="5" rx="1.5" />
-    <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
-    <path d="M10 13h4" />
-  </Icon>
-);
-
-export const HashIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />
   </Icon>
 );
 

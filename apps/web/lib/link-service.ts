@@ -44,7 +44,7 @@ export async function findLinkByUrl(supabase: Client, url: string): Promise<Save
   return data;
 }
 
-export type SaveResult =
+type SaveResult =
   | { status: "saved" | "exists" | "restored"; link: SavedLink }
   | { status: "error"; message: string };
 
@@ -52,7 +52,7 @@ export type SaveResult =
  * The page as the user's browser sees it, sent by the extension. Reading it
  * there gets past bot checks and logins that block our own fetch.
  */
-export type PageSnapshot = { html: string };
+type PageSnapshot = { html: string };
 
 /** Big enough for any page's <head>; the extension sends only that. */
 export const MAX_SNAPSHOT_CHARS = 1_000_000;

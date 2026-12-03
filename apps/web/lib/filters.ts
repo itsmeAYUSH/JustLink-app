@@ -3,7 +3,7 @@
  * so every view is linkable, survives reloads and works without client JS.
  */
 export type View = "grid" | "list";
-export type Scope = "all" | "favorites" | "unsorted" | "trash" | "broken";
+type Scope = "all" | "favorites" | "unsorted" | "trash" | "broken";
 
 export type Filters = {
   scope: Scope;

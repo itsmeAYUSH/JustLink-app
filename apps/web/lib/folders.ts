@@ -11,7 +11,7 @@ export type Folder = {
   locked?: boolean;
 };
 
-export type FolderPreset = { name: string; icon: string; hint: string };
+type FolderPreset = { name: string; icon: string; hint: string };
 
 export const FOLDER_PRESETS: FolderPreset[] = [
   { icon: "💼", name: "Workspace", hint: "Docs, dashboards, team tools" },
@@ -31,9 +31,6 @@ export const FOLDER_PRESETS: FolderPreset[] = [
   { icon: "🍳", name: "Recipes", hint: "Meals to try" },
   { icon: "🏃", name: "Health", hint: "Fitness and wellbeing" },
 ];
-
-/** Offered in one click to people who have no folders yet. */
-export const QUICK_START_FOLDERS = FOLDER_PRESETS.slice(0, 4);
 
 /** Icons to choose from for your own folders. */
 export const FOLDER_ICONS = [

@@ -60,7 +60,7 @@ type LookupCallback = (
 ) => void;
 
 /** Drop-in for `dns.lookup` that refuses to hand out private addresses. */
-export function safeLookup(
+function safeLookup(
   hostname: string,
   options: dns.LookupOptions,
   callback: LookupCallback,
@@ -109,7 +109,7 @@ function assertPublicUrl(url: URL): void {
   }
 }
 
-export interface SafeFetchResult {
+interface SafeFetchResult {
   response: Response;
   finalUrl: string;
 }
@@ -178,7 +178,7 @@ export async function readLimited(response: Response, maxBytes: number): Promise
   return Buffer.concat(chunks).subarray(0, maxBytes);
 }
 
-export function toMetadataError(error: unknown): MetadataError {
+function toMetadataError(error: unknown): MetadataError {
   if (error instanceof MetadataError) return error;
 
   // The lookup error is wrapped by undici/fetch as `cause` (sometimes nested twice).
